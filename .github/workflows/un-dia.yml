@@ -1,0 +1,36 @@
+name: Armar un día de precios
+on:
+  workflow_dispatch:
+    inputs:
+      fecha:
+        description: "Día de bolsa (AAAA-MM-DD)"
+        required: true
+        default: "2026-12-23"
+# El horario de cada noche se agrega aquí cuando la prueba de un día salga bien.
+permissions:
+  contents: write
+concurrency: precios
+jobs:
+  dia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compilar y probar con datos de ejemplo
+        run: |
+          gcc -O2 -Wall -Wextra -Wno-misleading-indentation -o tops tops.c
+          python3 pruebas/probar.py
+      - name: Armar el día
+        env:
+          FECHA: ${{ inputs.fecha }}
+        run: |
+          python3 dia.py "$FECHA"
+          df -h / | tail -1
+      - name: Guardar el resultado
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add datos
+          git diff --cached --quiet && exit 0
+          git commit -m "Precios del día"
+          git push
